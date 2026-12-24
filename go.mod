@@ -1,4 +1,4 @@
-module gitub.com/kirre02/fyr
+module github.com/kirre02/fyr
 
 go 1.27.3
 
