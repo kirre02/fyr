@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
+	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -11,6 +13,8 @@ import (
 
 	"github.com/kirre02/fyr/internal/checker"
 	"github.com/kirre02/fyr/internal/scheduler"
+	"github.com/kirre02/fyr/internal/server"
+	"github.com/kirre02/fyr/internal/store"
 )
 
 func main() {
@@ -23,7 +27,33 @@ func main() {
 
 	go scheduler.Run(ctx, http.DefaultClient, urls, 10*time.Second, 5*time.Second, results)
 
-	for r := range results {
-		fmt.Println(r.URL, r.Status, r.ResponseTime)
+	st := store.New(urls)
+	b := server.NewBroadcaster()
+
+	go func() {
+		for r := range results {
+			st.Set(r)
+			b.Notify()
+		}
+	}()
+
+	srv := &http.Server{
+		Addr:        "localhost:8080",
+		Handler:     server.Handler(st, b),
+		BaseContext: func(l net.Listener) context.Context { return ctx },
+	}
+
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			log.Println("shutdown:", err)
+		}
+	}()
+
+	log.Println("listening on http://localhost:8080")
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
 	}
 }
