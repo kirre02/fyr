@@ -9,8 +9,9 @@ import (
 type Status string
 
 const (
-	StatusUp   Status = "up"
-	StatusDown Status = "down"
+	StatusUp       Status = "up"
+	StatusChecking Status = "checking"
+	StatusDown     Status = "down"
 )
 
 type Result struct {
