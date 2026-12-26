@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kirre02/fyr/internal/checker"
+	"github.com/kirre02/fyr/internal/config"
 	"github.com/kirre02/fyr/internal/scheduler"
 	"github.com/kirre02/fyr/internal/server"
 	"github.com/kirre02/fyr/internal/storage"
@@ -23,7 +24,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	urls := []string{"https://jsonplaceholder.typicode.com/posts", "https://go.dev", "https://github.com"}
+	cfg, err := config.Load("fyr-config.json")
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	db, err := storage.NewSQLite()
 	if err != nil {
 		log.Fatal(err)
@@ -31,10 +36,10 @@ func main() {
 	defer db.Close()
 
 	results := make(chan checker.Result)
-	st := store.New(urls)
+	st := store.New(cfg.URLs)
 	b := server.NewBroadcaster()
 
-	go scheduler.Run(ctx, http.DefaultClient, urls, 10*time.Second, 5*time.Second, results)
+	go scheduler.Run(ctx, http.DefaultClient, cfg.URLs, cfg.Interval, cfg.Timeout, results)
 
 	done := make(chan struct{})
 	go func() {
