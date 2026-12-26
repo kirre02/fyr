@@ -1,0 +1,5 @@
+{
+  "urls": ["https://go.dev", "https://github.com", "https://jsonplaceholder.typicode.com/posts"],
+  "interval": "10s",
+  "timeout": "5s"
+}

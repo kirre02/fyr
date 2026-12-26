@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kirre02/fyr/internal/checker"
+	"github.com/kirre02/fyr/internal/config"
 	"github.com/kirre02/fyr/internal/scheduler"
 	"github.com/kirre02/fyr/internal/server"
 	"github.com/kirre02/fyr/internal/storage"
@@ -23,18 +24,27 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	urls := []string{"https://jsonplaceholder.typicode.com/posts", "https://go.dev", "https://github.com"}
-	db, err := storage.NewSQLite()
+	cfg, err := config.Load(env("FYR_CONFIG", "fyr-config.json"))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	var db *storage.SQLite
+	if path := os.Getenv("FYR_DB_PATH"); path != "" {
+		db, err = storage.Open(path)
+	} else {
+		db, err = storage.NewSQLite()
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer db.Close()
 
 	results := make(chan checker.Result)
-	st := store.New(urls)
+	st := store.New(cfg.URLs)
 	b := server.NewBroadcaster()
 
-	go scheduler.Run(ctx, http.DefaultClient, urls, 10*time.Second, 5*time.Second, results)
+	go scheduler.Run(ctx, http.DefaultClient, cfg.URLs, cfg.Interval, cfg.Timeout, results)
 
 	done := make(chan struct{})
 	go func() {
@@ -58,7 +68,7 @@ func main() {
 	}()
 
 	srv := &http.Server{
-		Addr:        "localhost:8080",
+		Addr:        env("FYR_ADDR", "localhost:8080"),
 		Handler:     server.Handler(st, b),
 		BaseContext: func(l net.Listener) context.Context { return ctx },
 	}
@@ -72,10 +82,17 @@ func main() {
 		}
 	}()
 
-	log.Println("listening on http://localhost:8080")
+	log.Println("listening on", srv.Addr)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 
 	<-done
+}
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
 }
