@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/kirre02/fyr/internal/checker"
 	"github.com/pressly/goose/v3"
@@ -93,4 +94,19 @@ func (s *SQLite) Save(ctx context.Context, r checker.Result) error {
 	}
 
 	return nil
+}
+
+func (s *SQLite) Uptime(ctx context.Context, url string, since time.Time) (float64, bool, error) {
+	var pct sql.NullFloat64
+
+	err := s.db.QueryRowContext(ctx, `
+		SELECT 100.0 * SUM(status = 'up') / COUNT(*)
+		FROM checks WHERE url = ? AND checked_at >= ?`,
+		url, since.Unix(),
+	).Scan(&pct)
+	if err != nil {
+		return 0, false, fmt.Errorf("query uptime: %w", err)
+	}
+
+	return pct.Float64, pct.Valid, nil
 }

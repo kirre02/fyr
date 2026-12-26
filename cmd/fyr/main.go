@@ -40,11 +40,20 @@ func main() {
 	go func() {
 		defer close(done)
 		for r := range results {
-			st.Set(r)
-			b.Notify()
-			if err := db.Save(ctx, r); err != nil {
+			dbCtx := context.WithoutCancel(ctx)
+
+			if err := db.Save(dbCtx, r); err != nil {
 				log.Println("save:", err)
 			}
+
+			pct, ok, err := db.Uptime(dbCtx, r.URL, time.Now().Add(-24*time.Hour))
+			if err != nil {
+				log.Println("uptime:", err)
+			}
+			r.Uptime, r.HasUptime = pct, ok
+
+			st.Set(r)
+			b.Notify()
 		}
 	}()
 

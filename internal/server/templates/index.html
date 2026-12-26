@@ -6,7 +6,13 @@
 <h1>Fyr</h1>
 <table>
   <thead>
-    <tr><th>URL</th><th>Status</th><th>Code</th><th>Response time</th></tr>
+    <tr>
+      <th>URL</th>
+      <th>Status</th>
+      <th>Code</th>
+      <th>Response time</th>
+      <th>Uptime (24h)</th>
+    </tr>
   </thead>
   <tbody hx-sse:connect="/events" hx-swap="innerHTML">
     {{template "rows" .}}
@@ -20,6 +26,7 @@
   <td>{{.Status}}</td>
   <td>{{.StatusCode}}</td>
   <td>{{.ResponseTime.Milliseconds}} ms</td>
+  <td>{{if .HasUptime}}{{printf "%.1f" .Uptime}} %{{else}}–{{end}}</td>
 </tr>
 {{end}}
 {{end}}
