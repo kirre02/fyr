@@ -18,6 +18,8 @@ type Result struct {
 	URL          string
 	Status       Status
 	StatusCode   int
+	Uptime       float64
+	HasUptime    bool
 	ResponseTime time.Duration
 	CheckedAt    time.Time
 	Err          error
