@@ -24,12 +24,17 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	cfg, err := config.Load("fyr-config.json")
+	cfg, err := config.Load(env("FYR_CONFIG", "fyr-config.json"))
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	db, err := storage.NewSQLite()
+	var db *storage.SQLite
+	if path := os.Getenv("FYR_DB_PATH"); path != "" {
+		db, err = storage.Open(path)
+	} else {
+		db, err = storage.NewSQLite()
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -63,7 +68,7 @@ func main() {
 	}()
 
 	srv := &http.Server{
-		Addr:        "localhost:8080",
+		Addr:        env("FYR_ADDR", "localhost:8080"),
 		Handler:     server.Handler(st, b),
 		BaseContext: func(l net.Listener) context.Context { return ctx },
 	}
@@ -77,10 +82,17 @@ func main() {
 		}
 	}()
 
-	log.Println("listening on http://localhost:8080")
+	log.Println("listening on", srv.Addr)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 
 	<-done
+}
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
 }
